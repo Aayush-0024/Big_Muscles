@@ -1,0 +1,221 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  avatar    String?
+  isAdmin   Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // User preferences
+  weight          Float?
+  height          Float?
+  age             Int?
+  gender          Gender?
+  activityLevel   ActivityLevel?
+  fitnessGoal     FitnessGoal?
+
+  // Relations
+  workoutLogs     WorkoutLog[]
+  favoriteExercises FavoriteExercise[]
+  workoutPlans    UserWorkoutPlan[]
+
+  @@map("users")
+}
+
+model Exercise {
+  id           String     @id @default(cuid())
+  name         String
+  description  String?
+  instructions String[]
+  tips         String[]
+  muscleGroup  MuscleGroup
+  equipment    Equipment
+  difficulty   Difficulty
+  videoUrl     String?    @map("video_url")
+  imageUrl     String?    @map("image_url")
+  gifUrl       String?    @map("gif_url")
+  category     ExerciseCategory
+  isApproved   Boolean    @default(false) @map("is_approved")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  workoutLogs       WorkoutLog[]
+  favoriteExercises FavoriteExercise[]
+  workoutPlanExercises WorkoutPlanExercise[]
+
+  @@map("exercises")
+}
+
+model WorkoutPlan {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  level       Difficulty
+  goal        FitnessGoal
+  duration    Int         // in weeks
+  frequency   Int         // workouts per week
+  imageUrl    String?     @map("image_url")
+  isPublic    Boolean     @default(true) @map("is_public")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  // Relations
+  exercises   WorkoutPlanExercise[]
+  users       UserWorkoutPlan[]
+
+  @@map("workout_plans")
+}
+
+model WorkoutPlanExercise {
+  id           String      @id @default(cuid())
+  workoutPlan  WorkoutPlan @relation(fields: [workoutPlanId], references: [id], onDelete: Cascade)
+  workoutPlanId String     @map("workout_plan_id")
+  exercise     Exercise    @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  exerciseId   String      @map("exercise_id")
+  day          Int         // Day of the workout plan
+  order        Int         // Order within the day
+  sets         Int?
+  reps         String?     // Can be "8-12" or "10" or "AMRAP"
+  weight       Float?
+  duration     Int?        // in seconds for time-based exercises
+  restTime     Int?        // rest time in seconds
+  notes        String?
+
+  @@unique([workoutPlanId, exerciseId, day, order])
+  @@map("workout_plan_exercises")
+}
+
+model UserWorkoutPlan {
+  id           String      @id @default(cuid())
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String      @map("user_id")
+  workoutPlan  WorkoutPlan @relation(fields: [workoutPlanId], references: [id], onDelete: Cascade)
+  workoutPlanId String     @map("workout_plan_id")
+  startDate    DateTime    @map("start_date")
+  endDate      DateTime?   @map("end_date")
+  isActive     Boolean     @default(true) @map("is_active")
+  progress     Float       @default(0)    // percentage completed
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  @@unique([userId, workoutPlanId])
+  @@map("user_workout_plans")
+}
+
+model WorkoutLog {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String   @map("user_id")
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  exerciseId String   @map("exercise_id")
+  date       DateTime
+  sets       Int
+  reps       Int[]    // Array to store reps for each set
+  weight     Float[]  // Array to store weight for each set
+  duration   Int?     // in seconds for time-based exercises
+  notes      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("workout_logs")
+}
+
+model FavoriteExercise {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String   @map("user_id")
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  exerciseId String   @map("exercise_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, exerciseId])
+  @@map("favorite_exercises")
+}
+
+// Enums
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum ActivityLevel {
+  SEDENTARY
+  LIGHTLY_ACTIVE
+  MODERATELY_ACTIVE
+  VERY_ACTIVE
+  EXTREMELY_ACTIVE
+}
+
+enum FitnessGoal {
+  MUSCLE_GAIN
+  FAT_LOSS
+  STRENGTH
+  ENDURANCE
+  GENERAL_FITNESS
+  ATHLETIC_PERFORMANCE
+}
+
+enum MuscleGroup {
+  CHEST
+  BACK
+  SHOULDERS
+  BICEPS
+  TRICEPS
+  FOREARMS
+  ABS
+  OBLIQUES
+  QUADS
+  HAMSTRINGS
+  GLUTES
+  CALVES
+  TRAPS
+  LATS
+  CORE
+  FULL_BODY
+}
+
+enum Equipment {
+  BODYWEIGHT
+  BARBELL
+  DUMBBELL
+  KETTLEBELL
+  RESISTANCE_BANDS
+  CABLE_MACHINE
+  PULL_UP_BAR
+  BENCH
+  SMITH_MACHINE
+  LEG_PRESS
+  LAT_PULLDOWN
+  ROWING_MACHINE
+  TREADMILL
+  OTHER
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum ExerciseCategory {
+  STRENGTH
+  CARDIO
+  FLEXIBILITY
+  BALANCE
+  PLYOMETRIC
+  REHABILITATION
+}
